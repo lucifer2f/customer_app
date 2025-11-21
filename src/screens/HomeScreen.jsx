@@ -15,8 +15,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
+import { APP_CONFIG, SPECIAL_OFFERS, SORT_OPTIONS } from '../constants';
 import api from '../services/api';
 import AddressSelectionModal from './AddressSelectionModal';
+import { formatCurrencySimple, parsePrice } from '../utils/helpers';
 
 const HomeScreen = ({ navigation }) => {
   const [searchText, setSearchText] = useState('');
@@ -64,8 +66,8 @@ const HomeScreen = ({ navigation }) => {
     }
   };
 
-  const handleSearch = () => {
-    navigation.navigate('Search', { searchQuery: searchText });
+  const handleSearch = (query = searchText) => {
+    navigation.navigate('Search', { searchQuery: query });
   };
 
   const handleVendorPress = (vendor) => {
@@ -78,32 +80,18 @@ const HomeScreen = ({ navigation }) => {
 
   const handleSortPress = (sortKey) => {
     try {
-      console.log('handleSortPress called with:', sortKey);
-      if (!vendors) {
-        console.error('Vendors is null or undefined');
-        return;
-      }
-      if (!Array.isArray(vendors)) {
-        console.error('Vendors is not an array:', typeof vendors);
+      if (!vendors || !Array.isArray(vendors)) {
+        console.error('Vendors is not a valid array');
         return;
       }
 
       setSortBy(sortKey);
-      // Sort vendors based on the selected criteria
       const sortedVendors = [...vendors].sort((a, b) => {
-        const getPriceValue = (price) => {
-          if (typeof price === 'number') return price;
-          if (typeof price === 'string') {
-            return parseFloat(price.replace('₹', '').replace(' for two', '')) || 0;
-          }
-          return 0;
-        };
-
         switch (sortKey) {
           case 'price_low':
-            return getPriceValue(a.price) - getPriceValue(b.price);
+            return parsePrice(a.price) - parsePrice(b.price);
           case 'price_high':
-            return getPriceValue(b.price) - getPriceValue(a.price);
+            return parsePrice(b.price) - parsePrice(a.price);
           case 'rating':
             return (b.rating || 0) - (a.rating || 0);
           case 'distance':
@@ -115,7 +103,7 @@ const HomeScreen = ({ navigation }) => {
       setVendors(sortedVendors);
     } catch (error) {
       console.error('Sort Error:', error);
-      Alert.alert('Sort Error', error.message + '\n' + error.stack);
+      Alert.alert('Error', 'Failed to sort restaurants. Please try again.');
     }
   };
 
@@ -286,7 +274,7 @@ const HomeScreen = ({ navigation }) => {
             onPress={() => navigation.navigate('Wallet')}
           >
             <Ionicons name="wallet-outline" size={20} color="#64748b" />
-            <Text style={styles.walletBalance}>₹{wallet.balance}</Text>
+            <Text style={styles.walletBalance}>{formatCurrencySimple(wallet.balance)}</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -307,14 +295,15 @@ const HomeScreen = ({ navigation }) => {
       <View style={styles.filterContainer}>
         <Text style={styles.filterTitle}>Sort by:</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
-          {[
-            { label: 'Price: Low to High', key: 'price_low' },
-            { label: 'Price: High to Low', key: 'price_high' },
-            { label: 'Rating', key: 'rating' },
-            { label: 'Distance', key: 'distance' }
-          ].map((filter) => (
-            <TouchableOpacity key={filter.key} style={styles.filterButton} onPress={() => handleSortPress(filter.key)}>
-              <Text style={styles.filterText}>{filter.label}</Text>
+          {SORT_OPTIONS.map((filter) => (
+            <TouchableOpacity 
+              key={filter.key} 
+              style={[styles.filterButton, sortBy === filter.key && styles.filterButtonActive]} 
+              onPress={() => handleSortPress(filter.key)}
+            >
+              <Text style={[styles.filterText, sortBy === filter.key && styles.filterTextActive]}>
+                {filter.label}
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -344,19 +333,12 @@ const HomeScreen = ({ navigation }) => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Special Offers</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {/* Placeholder for offers */}
-            <View style={styles.offerItem}>
-              <Text style={styles.offerItemTitle}>Free Delivery</Text>
-              <Text style={styles.offerItemSubtitle}>On orders above ₹500</Text>
-            </View>
-            <View style={styles.offerItem}>
-              <Text style={styles.offerItemTitle}>₹100 Off</Text>
-              <Text style={styles.offerItemSubtitle}>Use code WELCOME</Text>
-            </View>
-            <View style={styles.offerItem}>
-              <Text style={styles.offerItemTitle}>Buy 1 Get 1</Text>
-              <Text style={styles.offerItemSubtitle}>On selected items</Text>
-            </View>
+            {SPECIAL_OFFERS.map((offer, index) => (
+              <View key={index} style={styles.offerItem}>
+                <Text style={styles.offerItemTitle}>{offer.title}</Text>
+                <Text style={styles.offerItemSubtitle}>{offer.subtitle}</Text>
+              </View>
+            ))}
           </ScrollView>
         </View>
 
@@ -614,10 +596,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#e2e8f0',
   },
+  filterButtonActive: {
+    backgroundColor: '#22c55e',
+    borderColor: '#22c55e',
+  },
   filterText: {
     fontSize: 12,
     color: '#64748b',
     fontWeight: '500',
+  },
+  filterTextActive: {
+    color: '#ffffff',
   },
   content: {
     flex: 1,

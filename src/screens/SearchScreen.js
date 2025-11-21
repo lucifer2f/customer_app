@@ -1,6 +1,7 @@
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   FlatList,
   Image,
@@ -14,33 +15,23 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
+import { APP_CONFIG, CATEGORIES, POPULAR_SEARCHES } from '../constants';
 import api from '../services/api';
 
 const SearchScreen = ({ navigation, route }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [results, setResults] = useState({ vendors: [], items: [] });
   const [loading, setLoading] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
 
   const { searchQuery: initialQuery, category } = route.params || {};
-
-  // Categories list for UI
-  const categories = [
-    { id: 'all', name: 'All', icon: 'grid-outline', iconType: 'ionicons' },
-    { id: 'tea', name: 'Tea', icon: 'tea', iconType: 'material' },
-    { id: 'coffee', name: 'Coffee', icon: 'coffee', iconType: 'material' },
-    { id: 'snacks', name: 'Snacks', icon: 'cookie', iconType: 'material' },
-    { id: 'combos', name: 'Combos', icon: 'silverware-fork-knife', iconType: 'material' },
-    { id: 'desserts', name: 'Desserts', icon: 'cupcake', iconType: 'material' },
-  ];
 
   useEffect(() => {
     if (initialQuery) {
       setSearchQuery(initialQuery);
       performSearch(initialQuery);
     } else if (category) {
-      // Find the category ID from the category name
-      const matchingCategory = categories.find(
+      const matchingCategory = CATEGORIES.find(
         cat => cat.name.toLowerCase() === category.toLowerCase()
       );
       const categoryId = matchingCategory ? matchingCategory.id : category.toLowerCase();
@@ -51,17 +42,26 @@ const SearchScreen = ({ navigation, route }) => {
 
 
   const performSearch = async (query = searchQuery, categoryFilter = selectedCategory) => {
-    if (!query.trim() && !categoryFilter) return;
+    const trimmedQuery = query.trim();
+    const normalizedCategory = categoryFilter === 'all' ? '' : categoryFilter;
+
+    if (!trimmedQuery && !normalizedCategory) {
+      setResults({ vendors: [], items: [] });
+      return;
+    }
 
     setLoading(true);
     try {
       const params = {};
-      if (query.trim()) params.query = query;
-      if (categoryFilter && categoryFilter !== 'all') params.category = categoryFilter;
+      if (trimmedQuery) params.query = trimmedQuery;
+      if (normalizedCategory) params.category = normalizedCategory;
 
       const response = await api.search(params);
       if (response.success) {
-        setResults(response.results);
+        setResults({
+          vendors: response.results.vendors,
+          items: response.results.items,
+        });
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to perform search');
@@ -71,16 +71,17 @@ const SearchScreen = ({ navigation, route }) => {
   };
 
   const handleSearch = () => {
+    if (!searchQuery.trim() && (selectedCategory === 'all' || !selectedCategory)) {
+      Alert.alert('Nothing to search', 'Enter a keyword or choose a category to explore items.');
+      return;
+    }
     performSearch();
   };
 
   const handleCategoryPress = (categoryId) => {
     setSelectedCategory(categoryId);
-    if (categoryId === 'all') {
-      performSearch(searchQuery);
-    } else {
-      performSearch(searchQuery, categoryId);
-    }
+    const normalizedCategory = categoryId === 'all' ? '' : categoryId;
+    performSearch(searchQuery, normalizedCategory);
   };
 
   const handleVendorPress = (vendor) => {
@@ -88,10 +89,21 @@ const SearchScreen = ({ navigation, route }) => {
   };
 
   const handleAddToCart = async (item) => {
+    if (!item?.vendorId || !item?.vendorName) {
+      Alert.alert('Unable to add item', 'Please open the restaurant to add this item to your cart.');
+      return;
+    }
+
     try {
-      const response = await api.addToCart(item);
+      const response = await api.addToCart(
+        { id: item.id, name: item.name, price: item.price },
+        item.vendorId,
+        item.vendorName
+      );
       if (response.success) {
         Alert.alert('Success', `${item.name} added to cart!`);
+      } else if (response.error) {
+        Alert.alert('Error', response.error);
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to add item to cart');
@@ -151,7 +163,7 @@ const SearchScreen = ({ navigation, route }) => {
   const renderMenuItem = ({ item }) => (
     <Card style={styles.resultCard}>
       <View style={styles.itemContent}>
-        <Image source={{ uri: 'https://images.unsplash.com/photo-1648192312898-838f9b322f47?w=100' }} style={styles.itemImage} />
+        <Image source={{ uri: item.image || APP_CONFIG.defaultImageUrl }} style={styles.itemImage} />
         <CardContent style={styles.itemInfo}>
           <Text style={styles.itemName}>{item.name}</Text>
           <Text style={styles.itemVendor}>{item.vendorName}</Text>
@@ -200,7 +212,7 @@ const SearchScreen = ({ navigation, route }) => {
         {/* Categories */}
         <View style={styles.categoriesSection}>
           <FlatList
-            data={categories}
+            data={CATEGORIES}
             renderItem={renderCategory}
             keyExtractor={(item) => item.id}
             horizontal
@@ -240,6 +252,14 @@ const SearchScreen = ({ navigation, route }) => {
           </>
         )}
 
+        {/* Loading State */}
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#22c55e" />
+            <Text style={styles.loadingText}>Searching...</Text>
+          </View>
+        )}
+
         {/* No Results */}
         {!loading && searchQuery && results.vendors.length === 0 && results.items.length === 0 && (
           <View style={styles.noResults}>
@@ -255,7 +275,7 @@ const SearchScreen = ({ navigation, route }) => {
         {!searchQuery && (
           <View style={styles.suggestions}>
             <Text style={styles.sectionTitle}>Popular Searches</Text>
-            {['Pizza', 'Burger', 'Coffee', 'Ice Cream', 'Sandwich', 'Pasta'].map((suggestion, index) => (
+            {POPULAR_SEARCHES.map((suggestion, index) => (
               <TouchableOpacity
                 key={index}
                 style={styles.suggestionItem}
@@ -493,6 +513,15 @@ const styles = StyleSheet.create({
   },
   suggestions: {
     marginTop: 16,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    paddingVertical: 32,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 14,
+    color: '#64748b',
   },
   suggestionItem: {
     backgroundColor: '#ffffff',

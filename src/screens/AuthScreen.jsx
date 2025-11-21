@@ -11,7 +11,9 @@ import {
 } from 'react-native';
 import { Button } from '../components/Button';
 import { Input } from '../components/Input';
+import { APP_CONFIG, INFO_FEATURES } from '../constants';
 import api from '../services/api';
+import { validateEmail, validatePhone } from '../utils/validation';
 
 const AuthScreen = ({ navigation }) => {
   const [activeTab, setActiveTab] = useState('login');
@@ -29,16 +31,6 @@ const AuthScreen = ({ navigation }) => {
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }));
     }
-  };
-
-  const validatePhone = (phone) => {
-    const phoneRegex = /^\d{10}$/;
-    return phoneRegex.test(phone.replace(/\D/g, ''));
-  };
-
-  const validateEmail = (email) => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(email);
   };
 
   const validateLogin = () => {
@@ -123,9 +115,9 @@ const AuthScreen = ({ navigation }) => {
       <ScrollView style={styles.container} contentContainerStyle={styles.contentContainer}>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.welcomeTitle}>Welcome to Nashtto</Text>
+          <Text style={styles.welcomeTitle}>Welcome to {APP_CONFIG.name}</Text>
           <Text style={styles.welcomeSubtitle}>
-            Pure vegetarian food delivered fresh to your doorstep
+            {APP_CONFIG.tagline}
           </Text>
         </View>
 
@@ -277,18 +269,12 @@ const AuthScreen = ({ navigation }) => {
 
         {/* Additional Info */}
         <View style={styles.infoContainer}>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoIcon}>✓</Text>
-            <Text style={styles.infoText}>100% Vegetarian</Text>
-          </View>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoIcon}>✓</Text>
-            <Text style={styles.infoText}>Fresh & Healthy</Text>
-          </View>
-          <View style={styles.infoItem}>
-            <Text style={styles.infoIcon}>✓</Text>
-            <Text style={styles.infoText}>Fast Delivery</Text>
-          </View>
+          {INFO_FEATURES.map((feature, index) => (
+            <View key={index} style={styles.infoItem}>
+              <Text style={styles.infoIcon}>{feature.icon}</Text>
+              <Text style={styles.infoText}>{feature.text}</Text>
+            </View>
+          ))}
         </View>
       </ScrollView>
     </View>
