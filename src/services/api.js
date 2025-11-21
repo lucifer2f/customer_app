@@ -257,6 +257,10 @@ class ApiService {
   async addToCart(item, restaurantId, restaurantName) {
     await this.delay(300);
 
+    if (restaurantId === undefined || restaurantId === null || !restaurantName) {
+      return { success: false, error: 'Restaurant information is required to add this item to the cart.' };
+    }
+
     // Find existing restaurant group or create new one
     let restaurantGroup = this.mockData.cart.items.find(group => group.restaurantId === restaurantId);
 

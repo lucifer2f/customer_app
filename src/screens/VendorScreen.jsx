@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '../components/Button';
 import { Card, CardContent } from '../components/Card';
+import { APP_CONFIG } from '../constants';
 import api from '../services/api';
 
 const VendorScreen = ({ navigation, route }) => {
@@ -22,10 +23,10 @@ const VendorScreen = ({ navigation, route }) => {
   const [cartItems, setCartItems] = useState([]);
 
   useEffect(() => {
-    if (vendor) {
+    if (vendor?.id) {
       loadVendorMenu(vendor.id);
     }
-  }, [vendor]);
+  }, [vendor?.id]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -122,7 +123,7 @@ const VendorScreen = ({ navigation, route }) => {
       <Card key={item.id} style={styles.menuItem}>
         <View style={styles.itemContent}>
           <Image
-            source={{ uri: 'https://images.unsplash.com/photo-1648192312898-838f9b322f47?w=100' }}
+            source={{ uri: item.image || APP_CONFIG.defaultImageUrl }}
             style={styles.itemImage}
           />
           <CardContent style={styles.itemDetails}>
@@ -203,7 +204,7 @@ const VendorScreen = ({ navigation, route }) => {
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {/* Vendor Info */}
         <View style={styles.vendorInfo}>
-          <Image source={{ uri: vendorData.image }} style={styles.vendorImage} />
+          <Image source={{ uri: vendorData.image || APP_CONFIG.defaultImageUrl }} style={styles.vendorImage} />
           <View style={styles.vendorDetails}>
             <Text style={styles.vendorName}>{vendorData.name}</Text>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
